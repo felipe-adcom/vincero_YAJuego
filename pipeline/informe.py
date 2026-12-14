@@ -2121,10 +2121,10 @@ def construir_html(D):
     <div class="g g4">
       {tile('Recargas', mm(rec.m), f"{n(rec.n)} recargas · {n(rec.j)} jugadores")}
       {tile('Apuestas deportivas', mm(apu.m), f"{n(apu.n)} apuestas · {n(apu.j)} jugadores")}
-      {tile('Casino', mm(cas.ap), f"{n(cas.jug)} jugadores · desde el {fd(cas_d0)}", acc=True, tip=f"Monto apostado en {n(cas.rondas)} rondas. No hay datos de casino antes del {fd(cas_d0)}.")}
+      {tile('Casino', mm(cas.ap), f"{n(cas.jug)} jugadores · " + (f"del {fd(cas_d0)} al {fd(cas_d1)}" if cas_d1 and cas_d1 < ultimo else f"desde el {fd(cas_d0)}"), acc=True, tip=f"Monto apostado en {n(cas.rondas)} rondas. Hay datos de casino del {fd(cas_d0)} al {fd(cas_d1)}.")}
       {tile('Retiros', mm(retd.m), f"{n(retd.n)} retiros · {n(retd.j)} jugadores", tip="Monto pagado a los jugadores, neto de comisiones.")}
     </div>
-    <p class="small muted">Faltan datos: {', '.join(x for x in [sin_txt and 'todo el ' + sin_txt, dep_txt and 'apuestas deportivas del ' + dep_txt.replace('-nov y ', ' y '), 'casino antes del ' + fd(cas_d0)] if x)}.{info(f"Además, {n_rec} archivos diarios llegaron incompletos. Los promedios por día solo usan días completos.")} <a href="#ajustes">Ver pendientes</a></p>
+    <p class="small muted">Faltan datos: {', '.join(x for x in [sin_txt and 'todo el ' + sin_txt, dep_txt and 'apuestas deportivas del ' + dep_txt.replace('-nov y ', ' y '), 'casino antes del ' + fd(cas_d0) + (' y después del ' + fd(cas_d1) if cas_d1 and cas_d1 < ultimo else '')] if x)}.{info(f"Además, {n_rec} archivos diarios llegaron incompletos. Los promedios por día solo usan días completos.")} <a href="#ajustes">Ver pendientes</a></p>
   </div></section>
   <div class="g g4">
     {tile('Jugadores', n(D['universo']), f"{n(reg_tot.j)} con teléfono", tip="Todos los que aparecen en algún archivo desde el 1-jul. Solo los registrados desde julio traen teléfono.")}
@@ -2138,7 +2138,7 @@ def construir_html(D):
       <div class="li"><span class="ic crit">!</span><div><b>Base histórica sin teléfono</b><span>{n(hist.j)} jugadores, {n(pct_apu_hist, 0)} % del monto apostado.</span></div><a class="btn" href="#ajustes">Ver</a></div>
       <div class="li"><span class="ic crit">!</span><div><b>Consentimiento y autoexclusión</b><span>Sin la lista de supresión no se puede enviar.</span></div><a class="btn" href="#ajustes">Ver</a></div>
       <div class="li"><span class="ic ok">✓</span><div><b>Audiencias recalculadas al {corte:%d-%m-%Y}</b><span>Calculadas con toda la base, {periodo_txt}.</span></div><a class="btn" href="#plan">Ver</a></div>
-      <div class="li"><span class="ic crit">!</span><div><b>Huecos en los datos</b><span>Casino solo desde el {fd(cas_d0)}{('; sin datos el ' + sin_txt) if sin_txt else ''}.</span></div><a class="btn" href="#octubre">Ver</a></div>
+      <div class="li"><span class="ic crit">!</span><div><b>Huecos en los datos</b><span>Casino solo {('del ' + fd(cas_d0) + ' al ' + fd(cas_d1)) if cas_d1 < ultimo else ('desde el ' + fd(cas_d0))}{('; sin datos el ' + sin_txt) if sin_txt else ''}.</span></div><a class="btn" href="#octubre">Ver</a></div>
       <div class="li"><span class="ic acc">i</span><div><b>Recargan sin apostar en deportes</b><span>Desde el {fd(cas_d0)}, el {n(pct_sr_cas, 0)} % de ellos juega casino.</span></div><a class="btn" href="#octubre">Ver</a></div>
       {'' if not fallas else f'<div class="li"><span class="ic crit">!</span><div><b>Diferencias en los datos</b><span>{fallas} de {n_ctrl} controles no cuadran: no enviar hasta revisarlos.</span></div><span></span></div>'}
     </div></div></section>

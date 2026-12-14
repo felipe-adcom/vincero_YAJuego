@@ -65,23 +65,23 @@ def ejecutar_controles(con):
     # 4. Core -> mart: la ficha por jugador no multiplica ni pierde operaciones
     corte = "getvariable('corte')"
     checks = [
-        ("recargas (cantidad)", f"SELECT count(*) FROM core.recarga WHERE fecha_hora <= {corte}", "SELECT sum(rec_n) FROM mart.jugador_resumen"),
-        ("recargas (monto)", f"SELECT sum(monto) FROM core.recarga WHERE fecha_hora <= {corte}", "SELECT sum(rec_monto) FROM mart.jugador_resumen"),
-        ("apuestas (cantidad)", f"SELECT count(*) FROM core.apuesta WHERE fecha_hora <= {corte}", "SELECT sum(apu_n) FROM mart.jugador_resumen"),
-        ("apuestas (monto)", f"SELECT sum(monto_apostado) FROM core.apuesta WHERE fecha_hora <= {corte}", "SELECT sum(apu_monto) FROM mart.jugador_resumen"),
-        ("casino (rondas)", f"SELECT count(*) FROM core.casino WHERE fecha_hora <= {corte}", "SELECT sum(cas_n) FROM mart.jugador_resumen"),
-        ("retiros (cantidad)", f"SELECT count(*) FROM core.retiro WHERE fecha_ultima_actualizacion <= {corte}", "SELECT sum(ret_n) FROM mart.jugador_resumen"),
-        ("retiros (monto neto)", f"SELECT sum(monto_neto) FROM core.retiro WHERE fecha_ultima_actualizacion <= {corte}", "SELECT sum(ret_monto_neto) FROM mart.jugador_resumen"),
+        ("recargas (cantidad)", f"SELECT count(*) FROM core.recarga WHERE fecha_hora <= {corte} AND es_prueba = 0", "SELECT sum(rec_n) FROM mart.jugador_resumen"),
+        ("recargas (monto)", f"SELECT sum(monto) FROM core.recarga WHERE fecha_hora <= {corte} AND es_prueba = 0", "SELECT sum(rec_monto) FROM mart.jugador_resumen"),
+        ("apuestas (cantidad)", f"SELECT count(*) FROM core.apuesta WHERE fecha_hora <= {corte} AND es_prueba = 0", "SELECT sum(apu_n) FROM mart.jugador_resumen"),
+        ("apuestas (monto)", f"SELECT sum(monto_apostado) FROM core.apuesta WHERE fecha_hora <= {corte} AND es_prueba = 0", "SELECT sum(apu_monto) FROM mart.jugador_resumen"),
+        ("casino (rondas)", f"SELECT count(*) FROM core.casino WHERE fecha_hora <= {corte} AND es_prueba = 0", "SELECT sum(cas_n) FROM mart.jugador_resumen"),
+        ("retiros (cantidad)", f"SELECT count(*) FROM core.retiro WHERE fecha_ultima_actualizacion <= {corte} AND es_prueba = 0", "SELECT sum(ret_n) FROM mart.jugador_resumen"),
+        ("retiros (monto neto)", f"SELECT sum(monto_neto) FROM core.retiro WHERE fecha_ultima_actualizacion <= {corte} AND es_prueba = 0", "SELECT sum(ret_monto_neto) FROM mart.jugador_resumen"),
     ]
     for nombre, a, b in checks:
         add(f"core→mart {nombre}", _v(con, a), _v(con, b))
     add("mart: una fila por jugador", _v(con, "SELECT count(DISTINCT player_id) FROM mart.jugador_resumen"),
         _v(con, "SELECT count(*) FROM mart.jugador_resumen"))
     add("mart: jugadores existentes al corte", _v(con, f"""SELECT count(*) FROM core.jugador j WHERE j.fecha_registro <= {corte}
-            OR player_id IN (SELECT player_id FROM core.recarga WHERE fecha_hora <= {corte})
-            OR player_id IN (SELECT player_id FROM core.apuesta WHERE fecha_hora <= {corte})
-            OR player_id IN (SELECT player_id FROM core.casino WHERE fecha_hora <= {corte})
-            OR player_id IN (SELECT player_id FROM core.retiro WHERE fecha_ultima_actualizacion <= {corte})"""),
+            OR player_id IN (SELECT player_id FROM core.recarga WHERE fecha_hora <= {corte} AND es_prueba = 0)
+            OR player_id IN (SELECT player_id FROM core.apuesta WHERE fecha_hora <= {corte} AND es_prueba = 0)
+            OR player_id IN (SELECT player_id FROM core.casino WHERE fecha_hora <= {corte} AND es_prueba = 0)
+            OR player_id IN (SELECT player_id FROM core.retiro WHERE fecha_ultima_actualizacion <= {corte} AND es_prueba = 0)"""),
         _v(con, "SELECT count(*) FROM mart.jugador_resumen"),
         nota="Universo del corte; los jugadores vistos solo después del corte no entran en la foto")
     add("segmentos: una fila por jugador", _v(con, "SELECT count(*) FROM mart.jugador_resumen"),
@@ -97,9 +97,9 @@ def ejecutar_controles(con):
                    WHERE s.estado_contacto <> 'contactable_pendiente_consentimiento' OR s.senal_revision_juego_responsable"""))
 
     # 6. Contexto
-    add("registros de prueba (Test=1) en core", 0,
+    add("registros de prueba (Test=1) en core", "-",
         _v(con, "SELECT (SELECT count(*) FROM core.recarga WHERE es_prueba=1) + (SELECT count(*) FROM core.apuesta WHERE es_prueba=1) + (SELECT count(*) FROM core.registro WHERE es_prueba=1)"),
-        nota="Si aparecen, se excluyen de la ficha por jugador")
+        "INFO", nota="Se excluyen de la ficha por jugador y de los controles core→mart")
     add("operaciones posteriores al corte (excluidas de la ficha)", "-",
         _v(con, f"SELECT (SELECT count(*) FROM core.recarga WHERE fecha_hora > {corte}) + (SELECT count(*) FROM core.apuesta WHERE fecha_hora > {corte})"), "INFO")
 
