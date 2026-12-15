@@ -6,6 +6,8 @@
  *   2. Guarda cada adjunto de datos (.xlsx, .xls, .csv, .zip) en la carpeta de Drive CARPETA.
  *      Si ya existe un archivo con el mismo nombre y tamaño, no lo duplica.
  *   3. Marca el correo con la etiqueta ETIQUETA para no volver a procesarlo.
+ *   4. Copia los archivos de más de 8 MB en pedazos dentro de la subcarpeta "partes", porque el
+ *      conector de Drive no descarga archivos de más de 10 MB. Los pedazos se unen en orden.
  *
  * Instalación (una sola vez)
  *   1. Entrar a https://script.google.com con la cuenta que recibe los correos y crear un proyecto nuevo.
@@ -24,6 +26,8 @@ const ETIQUETA = 'Vincero/BD procesado';
 const EXTENSIONES = /\.(xlsx|xls|csv|zip)$/i;
 const HORA = 8;                       // hora local del proyecto (configurar la zona en Configuración del proyecto)
 const LIMITE_MS = 5 * 60 * 1000;      // Apps Script corta a los 6 minutos; paramos antes
+const SUBCARPETA_PARTES = 'partes';
+const TAM_PARTE = 8 * 1000 * 1000;    // el conector de Drive no descarga archivos de más de 10 MB
 
 function instalar() {
   carpeta_();
@@ -63,6 +67,51 @@ function procesar() {
     correos++;
   }
   Logger.log(`Correos procesados: ${correos} · archivos guardados: ${guardados} · ya existían: ${omitidos}`);
+  partir_(carpeta, inicio);
+}
+
+/** Ejecutar a mano para partir solo los archivos grandes que ya están en la carpeta. */
+function partir() {
+  partir_(carpeta_(), Date.now());
+}
+
+/**
+ * Copia cada archivo de más de TAM_PARTE bytes en pedazos ("<nombre>.parte1de3", ...) dentro de la
+ * subcarpeta SUBCARPETA_PARTES. Los pedazos se unen en orden para recuperar el archivo original.
+ * El archivo original no se toca.
+ */
+function partir_(carpeta, inicio) {
+  const destino = subcarpeta_(carpeta, SUBCARPETA_PARTES);
+  const hechos = new Set();
+  const it = destino.getFiles();
+  while (it.hasNext()) hechos.add(it.next().getName());
+
+  let partidos = 0;
+  const archivos = carpeta.getFiles();
+  while (archivos.hasNext()) {
+    const f = archivos.next();
+    const tam = f.getSize();
+    if (tam <= TAM_PARTE || !EXTENSIONES.test(f.getName())) continue;
+    const n = Math.ceil(tam / TAM_PARTE);
+    if (hechos.has(`${f.getName()}.parte${n}de${n}`)) continue;
+    if (Date.now() - inicio > LIMITE_MS) {
+      Logger.log('Se alcanzó el límite de tiempo al partir archivos; ejecutar `partir` de nuevo para continuar.');
+      break;
+    }
+    const bytes = f.getBlob().getBytes();
+    for (let i = 0; i < n; i++) {
+      const nombre = `${f.getName()}.parte${i + 1}de${n}`;
+      if (hechos.has(nombre)) continue;
+      destino.createFile(Utilities.newBlob(bytes.slice(i * TAM_PARTE, (i + 1) * TAM_PARTE), 'application/octet-stream', nombre));
+    }
+    partidos++;
+  }
+  Logger.log(`Archivos grandes partidos: ${partidos}`);
+}
+
+function subcarpeta_(carpeta, nombre) {
+  const it = carpeta.getFoldersByName(nombre);
+  return it.hasNext() ? it.next() : carpeta.createFolder(nombre);
 }
 
 function carpeta_() {
