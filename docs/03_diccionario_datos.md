@@ -314,7 +314,7 @@ Las tablas `stg.*` conservan las columnas originales en texto (`snake_case` del 
 | `campana` | VARCHAR | Código de campaña | mart.campana_catalogo |  |
 | `player_id` | VARCHAR | Identificador del jugador (texto) | ID / Client ID |  |
 | `telefono` | VARCHAR | Celular normalizado de 10 dígitos | core.registro.telefono_10 |  |
-| `grupo` | VARCHAR | envio o control | Derivado | hash(player_id + semilla + campaña) % 100 < pct_control |
+| `grupo` | VARCHAR | envio o control (control global y fijo por jugador durante el piloto) | Derivado | hash(player_id + semilla_holdout) % 100 < pct_holdout |
 | `variante_copy` | VARCHAR | Variante de mensaje según preferencia | Derivado | en_vivo / prepartido / general |
 | `franja_habitual` | VARCHAR | Franja habitual para elegir hora de envío | Derivado | apuestas > recargas > hora de registro |
 | `ventana_envio_sugerida` | VARCHAR | Ventana de envío dentro del horario legal | Derivado | Según franja_habitual; lun-vie 7-19 h, sáb 8-15 h |
