@@ -43,6 +43,9 @@ audiencias y campañas. Los promedios por día solo usan días completos de cada
 4. Tomar las audiencias de `data/exports/audiencias/` y cruzarlas con la lista de supresión
    (consentimiento y autoexclusión) antes de enviar.
 
+`automatizacion/gmail_a_drive.gs` (Google Apps Script) guarda cada mañana los adjuntos diarios de YAjuego
+en una carpeta privada de Drive, sin el límite de tamaño de la descarga por conector.
+
 Volver a ejecutar no duplica nada: cada archivo se identifica por su SHA-256. Una re-exportación
 corregida de un periodo reemplaza a la anterior (ver `docs/02_arquitectura_modelo.md`). Un archivo
 diario que empieza después de la 01:00 o termina antes de las 23:00 se marca como recortado.
