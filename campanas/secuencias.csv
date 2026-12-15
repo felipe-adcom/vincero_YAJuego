@@ -1,0 +1,13 @@
+campana,paso,dia,canal,razon
+ACT01,1,0,sms,Urgente: la primera semana después del registro decide si el jugador recarga
+ACT01,2,3,correo,Refuerzo con el paso a paso de la recarga si aún no recarga
+ONB02,1,0,sms,Ventana corta para la segunda recarga
+ONB02,2,4,correo,Agenda deportiva de la semana si aún no recarga
+RET04,1,0,sms,Pre-abandono: llegar antes de que se vuelva inactivo
+RET04,2,4,correo,Agenda según su modalidad si aún no vuelve
+XS03,1,0,correo,Educativo: cómo funciona apostar en deportes
+XS03,2,5,sms,Recordatorio corto si aún no apuesta
+ACT05,1,0,correo,Guía de primera recarga; menos urgente que ACT01
+ACT05,2,6,sms,Recordatorio corto si aún no recarga
+REC06,1,0,correo,Inactivo hace más de un mes: primero el canal de menor costo
+REC06,2,7,sms,Recordatorio corto si aún no vuelve

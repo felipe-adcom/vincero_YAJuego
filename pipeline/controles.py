@@ -96,6 +96,25 @@ def ejecutar_controles(con):
         _v(con, """SELECT count(*) FROM mart.audiencia_sms a JOIN mart.segmento_jugador s USING (player_id)
                    WHERE s.estado_contacto <> 'contactable_pendiente_consentimiento' OR s.senal_revision_juego_responsable"""))
 
+    # 5b. Plan diario de contactos (SMS + correo)
+    ops = _v(con, "SELECT CASE modo WHEN 'real' THEN 'ops' ELSE 'ops_simulacion' END FROM mart.plan_contacto_modo")
+    add("plan: un contacto por jugador en el día", 0,
+        _v(con, "SELECT count(*) FROM (SELECT player_id FROM mart.plan_contacto GROUP BY 1 HAVING count(*) > 1)"))
+    add("plan: el grupo de control no recibe contactos", 0,
+        _v(con, f"""SELECT count(*) FROM {ops}.contacto c JOIN {ops}.episodio e ON e.player_id = c.player_id
+                    AND e.campana = c.campana AND e.fecha_inicio = c.fecha_inicio_episodio WHERE e.grupo <> 'envio'"""))
+    add("plan: separación mínima entre contactos y entre SMS", 0,
+        _v(con, f"""SELECT count(*) FROM {ops}.contacto a JOIN {ops}.contacto b ON a.player_id = b.player_id AND a.fecha < b.fecha
+                    WHERE b.fecha - a.fecha < getvariable('dias_entre_contactos')
+                       OR (a.canal = 'sms' AND b.canal = 'sms' AND b.fecha - a.fecha < getvariable('dias_entre_sms'))"""))
+    add("plan: cada contacto tiene teléfono o correo válido", 0,
+        _v(con, """SELECT count(*) FROM mart.plan_contacto WHERE (canal = 'sms' AND NOT regexp_full_match(coalesce(telefono,''), '3[0-9]{9}'))
+                    OR (canal = 'correo' AND coalesce(correo, '') NOT LIKE '%_@_%._%')"""))
+    add("plan: sin señales JR ni cuentas no activas", 0,
+        _v(con, """SELECT count(*) FROM mart.plan_contacto p JOIN mart.segmento_jugador s USING (player_id)
+                    JOIN mart.jugador_resumen j USING (player_id)
+                    WHERE s.senal_revision_juego_responsable OR coalesce(j.estado_cuenta_cod, 0) <> 1"""))
+
     # 6. Contexto
     add("registros de prueba (Test=1) en core", "-",
         _v(con, "SELECT (SELECT count(*) FROM core.recarga WHERE es_prueba=1) + (SELECT count(*) FROM core.apuesta WHERE es_prueba=1) + (SELECT count(*) FROM core.registro WHERE es_prueba=1)"),

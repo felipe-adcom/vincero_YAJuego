@@ -44,3 +44,24 @@ COLUMNA_PERIODO = {
     "apuestas": "Insert Date",
     "casino": "Placed Date",
 }
+
+# ---------------------------------------------------------------------------
+# Política de contacto diario (SMS + correo) del piloto.
+# El grupo de control es global y fijo por jugador durante todo el piloto: no recibe
+# SMS ni correos de ninguna campaña, para que el efecto medido incluya ambos canales.
+SEMILLA_HOLDOUT = "yajuego-piloto-2026-12"
+# Primer día de envíos reales (AAAA-MM-DD). Mientras sea None, el plan diario se calcula
+# en modo simulación y no deja historial.
+INICIO_PILOTO = None
+PCT_HOLDOUT = 20
+CONTACTO = {
+    "max_contactos_dia": 1,        # por jugador, sumando canales
+    "dias_entre_contactos": 2,     # separación mínima entre dos contactos al mismo jugador
+    "dias_entre_sms": 7,           # máximo un SMS por jugador cada 7 días
+    "dias_reingreso_campana": 30,  # no repetir la misma campaña antes de cerrar su ventana de medición
+    "cupo_sms_dia": 10000,         # 300.000 SMS al mes / 30
+    "cupo_correo_dia": 20000,
+}
+# Días sin envíos comerciales (Ley 2300 de 2023: sin domingos ni festivos). Festivos de Colombia
+# durante el piloto; confirmar con el calendario oficial antes de cada mes.
+FESTIVOS = ["2026-12-08", "2026-12-25", "2027-01-01", "2027-01-11", "2027-03-22", "2027-03-25", "2027-03-26"]

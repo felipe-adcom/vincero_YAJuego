@@ -198,7 +198,7 @@ D = {
  # ---------- mart.audiencia_sms ----------
  ("mart.audiencia_sms", "campana"): ("Código de campaña", "mart.campana_catalogo", ""),
  ("mart.audiencia_sms", "telefono"): ("Celular normalizado de 10 dígitos", "core.registro.telefono_10", ""),
- ("mart.audiencia_sms", "grupo"): ("envio o control", "Derivado", "hash(player_id + semilla + campaña) % 100 < pct_control"),
+ ("mart.audiencia_sms", "grupo"): ("envio o control (control global y fijo por jugador durante el piloto)", "Derivado", "hash(player_id + semilla_holdout) % 100 < pct_holdout"),
  ("mart.audiencia_sms", "variante_copy"): ("Variante de mensaje según preferencia", "Derivado", "en_vivo / prepartido / general"),
  ("mart.audiencia_sms", "ventana_envio_sugerida"): ("Ventana de envío dentro del horario legal", "Derivado", "Según franja_habitual; lun-vie 7-19 h, sáb 8-15 h"),
  ("mart.audiencia_sms", "motivo_inclusion"): ("Motivo legible de inclusión", "Derivado", ""),

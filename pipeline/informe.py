@@ -896,7 +896,8 @@ def icon(k):
 
 
 VISTAS_ACTIVACION = r"""<section class="view" id="v-campanas" data-title="Campañas SMS">
-  <div class="vhead"><div><h1>Campañas SMS</h1><p>Resultado esperado de la próxima ola y detalle de cada campaña.</p></div></div>
+  <div class="vhead"><div><h1>Campañas SMS</h1><p>Prioridad de los contactos diarios, resultado esperado y detalle de cada campaña.</p></div></div>
+  {PRIO}
   <section class="panel sim"><div class="ph"><h2>¿Qué resultado podemos esperar?</h2><span class="sub">Son escenarios; el efecto real lo medirá el grupo de control</span></div>
     <div class="pb">
       <div class="simctl">
@@ -925,11 +926,11 @@ VISTAS_ACTIVACION = r"""<section class="view" id="v-campanas" data-title="Campa�
 </section>
 
 <section class="view" id="v-medicion" data-title="Medición">
-  <div class="vhead"><div><h1>Medición</h1><p>Cada campaña se mide contra un grupo que no recibe SMS.</p></div></div>
-  <section class="panel"><div class="ph"><h2>Línea de tiempo de una ola</h2></div><div class="pb">
+  <div class="vhead"><div><h1>Medición</h1><p>Cada campaña se mide contra un grupo que no recibe SMS ni correos.</p></div></div>
+  <section class="panel"><div class="ph"><h2>Línea de tiempo de un jugador en campaña</h2></div><div class="pb">
     <ol class="tl">
-      <li><span class="d">Día 0</span><b>Selección y sorteo</b><span>Audiencia al corte, cruce con la lista de supresión y división entre envío y control (80 / 20).</span></li>
-      <li><span class="d">Día 1</span><b>Envío</b><span>Solo al grupo de envío y dentro del horario permitido. El proveedor reporta las entregas.</span></li>
+      <li><span class="d">Día 0</span><b>Entrada y primer contacto</b><span>El jugador califica con los datos del día anterior, se cruza con la lista de supresión y, si no es del grupo de control (20 %, fijo), recibe el primer SMS o correo dentro del horario permitido.</span></li>
+      <li><span class="d">Días 3-7</span><b>Segundo contacto</b><span>Por el otro canal, solo si aún no cumplió el objetivo y respetando los topes de frecuencia.</span></li>
       <li><span class="d">Días 1-3</span><b>Entregas y clics</b><span>Tasa de entrega y clics por enlace individual con UTM. Dan una primera señal, todavía no el resultado.</span></li>
       <li><span class="d">Día 7</span><b>Lectura ACT01</b><span>Primera recarga en 7 días: envío frente a control.</span></li>
       <li><span class="d">Día 14</span><b>Lectura ONB02, ACT05, RET04, REC06</b><span>Segunda recarga, primera recarga o retorno en 14 días.</span></li>
@@ -1289,8 +1290,8 @@ JS_CRM = r"""
     if(col('jr', i) === 1) return ['crit', 'Fuera de mensajes promocionales', 'Tiene señales de juego responsable.'];
     const r = cat('res', i), c = cat('camp', i);
     if(r === 'seleccionado') return cat('grp', i) === 'control'
-      ? ['neu', `${N.camp[c] || c}: grupo de control`, 'No recibe SMS en esta ola; con él se mide el efecto de la campaña.']
-      : ['ok', `Campaña ${N.camp[c] || c}`, `Recibe el SMS de esta ola${cat('var', i) && cat('var', i) !== 'general' ? ' (variante ' + cat('var', i).replace('_', ' ') + ')' : ''}.`];
+      ? ['neu', `${N.camp[c] || c}: grupo de control`, 'No recibe SMS ni correos del piloto; con él se mide el efecto de las campañas.']
+      : ['ok', `Campaña ${N.camp[c] || c}`, `Recibe la secuencia de SMS y correo${cat('var', i) && cat('var', i) !== 'general' ? ' (variante ' + cat('var', i).replace('_', ' ') + ')' : ''}.`];
     if(col('ct', i) !== 1) return ['warn', 'No contactable', N.ec[cat('ec', i)] || ''];
     for(const [m, t, d] of [['cruzada_deportes', 'Candidato a deportes', 'Probabilidad alta de hacer su primera apuesta deportiva.'],
                             ['habito', 'Candidato a volverse habitual', 'Enviarle la agenda de partidos de su modalidad.'],
@@ -1730,6 +1731,13 @@ def construir_html(D):
               "XS03": "primeras apuestas deportivas", "RET04": "jugadores que vuelven", "REC06": "jugadores que vuelven"}
     items, dets, camps_js = [], [], []
     total_envios = 0
+    seq = pd.read_csv(ROOT / "campanas" / "secuencias.csv")
+    plan = pd.read_csv(REPORT_DIR / "plan_contacto_resumen.csv").set_index("campana")
+    CANAL = {"sms": "SMS", "correo": "correo"}
+
+    def secuencia_txt(cod):
+        q = seq[seq.campana == cod].sort_values("paso")
+        return "; ".join(f"día {r.dia}: {CANAL[r.canal]}" + ("" if r.paso == 1 else " si aún no cumple el objetivo") for r in q.itertuples())
     for i, c in enumerate(camp_def, 1):
         r = cam.loc[c["c"]]
         p0, base_txt = BASE[c["c"]]
@@ -1753,18 +1761,19 @@ def construir_html(D):
             var_btns += f'<button type="button" class="btn" data-v="{cp.variante}" aria-pressed="{"true" if j == 0 else "false"}">{vname}</button>'
         vars_html = f'<div class="vars seg">{var_btns}</div>' if len(cps) > 1 else ""
         items.append(f'<button type="button" class="citem" data-c="{c["c"]}" aria-selected="false"><span class="code">{i}</span>'
-                     f'<b>{NOMBRES_CAMP[c["c"]]}</b><span>{n(r.envio)} SMS · objetivo: {c["obj"].lower()}</span></button>')
+                     f'<b>{NOMBRES_CAMP[c["c"]]}</b><span>{n(r.envio)} con mensajes · objetivo: {c["obj"].lower()}</span></button>')
         dets.append(f"""<div class="cdet" data-c="{c['c']}" hidden>
   <div class="vhead"><div><h2 style="font-size:1.15rem">{NOMBRES_CAMP[c['c']]}</h2><p>{c['hall']}</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="chip warn">Pendiente de validación</span><span class="chip">{c['tipo']}</span></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="chip warn">Pendiente de validación</span><span class="chip">Diaria · {' + '.join(dict.fromkeys(CANAL[x] for x in seq[seq.campana == c['c']].sort_values('paso').canal))}</span></div></div>
   <div class="steps">
     <section class="step"><div class="sn">1</div><div class="sb"><h3>A quién</h3>
-      <p><b>{n(r.seleccionados)} jugadores</b>: {c['seg'].lower()}. {n(r.envio)} reciben el SMS y {n(r.control)} quedan como control.</p>
-      <p class="small muted">Regla: <code>{esc(c['regla'])}</code>. Quedan fuera las cuentas no activas, los teléfonos inválidos o compartidos, las señales de juego responsable y quienes no dieron consentimiento ({excluidos} excluidos; {supr} ya están en una campaña de mayor prioridad).</p></div></section>
+      <p><b>{n(r.seleccionados)} jugadores</b>: {c['seg'].lower()}. {n(r.envio)} reciben mensajes y {n(r.control)} quedan como control (no reciben SMS ni correos del piloto).</p>
+      <p class="small muted">Regla: <code>{esc(c['regla'])}</code>. Quedan fuera las cuentas no activas, quienes no tienen teléfono ni correo válido, las señales de juego responsable y quienes no dieron consentimiento ({excluidos} excluidos; {supr} ya están en una campaña de mayor prioridad).</p></div></section>
     <section class="step"><div class="sn">2</div><div class="sb"><h3>Qué recibe</h3>
       <div class="msg">{vars_html}<div class="phone"><div class="notch"></div><div class="from">YAjuego · ahora</div>{bubbles}</div></div></div></section>
     <section class="step"><div class="sn">3</div><div class="sb"><h3>Cuándo</h3>
-      <p>{c['momento']}. Horario permitido: lun-vie 7-19 h y sáb 8-15 h. Máximo un SMS promocional por jugador a la semana. Sale de la campaña cuando logra el objetivo: {c['salida'].lower()}.</p></div></section>
+      <p>Entra el día en que califica. Secuencia: {secuencia_txt(c['c'])}. Sale de la campaña cuando logra el objetivo: {c['salida'].lower()}.</p>
+      <p class="small muted">Un jugador está en una sola campaña a la vez, recibe máximo un contacto cada 2 días y un SMS cada 7 días. Horario permitido: lun-vie 7-19 h y sáb 8-15 h, sin domingos ni festivos.</p></div></section>
     <section class="step res"><div class="sn">4</div><div class="sb"><h3>Resultado esperado <span class="sub">escenario <b class="esc-name">base</b></span></h3>
       <div class="rgrid">
         <div><span>Sin SMS</span><b class="r-sin">—</b><small>{base_txt}</small></div>
@@ -1774,15 +1783,34 @@ def construir_html(D):
       </div>
       <p class="r-medible small"></p></div></section>
     <section class="step"><div class="sn">5</div><div class="sb"><h3>Cómo sabremos si funcionó</h3>
-      <p>Al cumplirse <b>{c['vent']}</b> se compara la tasa de <b>{c['kpi'].lower()}</b> del grupo de envío con la del control. Con estos tamaños, el efecto mínimo que se puede confirmar en una ola es <b>±{n(m, 1)} p.p.</b>: pasar de {n(100 * p0, 1)} % a {n(100 * p0 + m, 1)} %. Para confirmar efectos menores hay que sumar olas.</p></div></section>
+      <p>Al cumplirse <b>{c['vent']}</b> se compara la tasa de <b>{c['kpi'].lower()}</b> del grupo de envío con la del control. Con estos tamaños, el efecto mínimo que se puede confirmar con la audiencia actual es <b>±{n(m, 1)} p.p.</b>: pasar de {n(100 * p0, 1)} % a {n(100 * p0 + m, 1)} %. Para confirmar efectos menores hay que sumar más semanas de entradas.</p></div></section>
   </div>
 </div>""")
+
+    # Prioridad de comunicaciones y plan del próximo día de envío.
+    modo = plan.modo.iloc[0]
+    f_plan = pd.Timestamp(plan.fecha_plan.iloc[0])
+    filas_prio = "".join(
+        f'<tr><td class="mono">{int(plan.loc[c["c"], "prioridad"])}</td><td><b>{NOMBRES_CAMP[c["c"]]}</b></td><td>{esc(secuencia_txt(c["c"]))}</td>'
+        f'<td class="num">{n(plan.loc[c["c"], "episodios_nuevos"])}</td><td class="num">{n(plan.loc[c["c"], "sms_hoy"])}</td><td class="num">{n(plan.loc[c["c"], "correos_hoy"])}</td></tr>'
+        for c in sorted(camp_def, key=lambda c: plan.loc[c["c"], "prioridad"]))
+    tot_sms, tot_cor = int(plan.sms_hoy.sum()), int(plan.correos_hoy.sum())
+    prio_html = f"""<section class="panel"><div class="ph"><h2>Prioridad de comunicaciones</h2><span class="sub">{'Simulación: ' if modo != 'real' else ''}plan del {fd(f_plan)}</span></div><div class="pb">
+      <div class="g g3">
+        <div class="tile"><div class="lab">SMS del día</div><div class="val">{n(tot_sms)}</div><div class="ft">Cupo diario: 10.000.</div></div>
+        <div class="tile"><div class="lab">Correos del día</div><div class="val">{n(tot_cor)}</div><div class="ft">Primer contacto de las campañas menos urgentes y refuerzo de las demás.</div></div>
+        <div class="tile"><div class="lab">Grupo de control</div><div class="val">20 %</div><div class="ft">Fijo por jugador durante el piloto: no recibe SMS ni correos.</div></div>
+      </div>
+      <div class="tw"><table class="wide"><thead><tr><th>Orden</th><th>Campaña</th><th>Secuencia</th><th class="num">Entran hoy</th><th class="num">SMS</th><th class="num">Correos</th></tr></thead><tbody>{filas_prio}</tbody></table></div>
+      <div class="note"><b>Reglas de prioridad</b><span>Cada jugador está en una sola campaña a la vez: si califica para varias, entra a la de mayor prioridad. Recibe máximo un contacto cada 2 días y un SMS cada 7 días, y no repite una campaña antes de 30 días. Sale apenas cumple el objetivo. Las campañas urgentes empiezan por SMS y las demás por correo. Si un día se supera el cupo, se envía en orden de prioridad y el resto sale al día siguiente.</span></div>
+      {'<p class="small muted">El piloto aún no tiene fecha de inicio: el plan muestra lo que saldría si empezara ese día, con todas las audiencias actuales entrando a la vez. En operación, cada día entran solo los jugadores que acaban de calificar.</p>' if modo != 'real' else ''}
+    </div></section>"""
 
     # Vistas de activación (campañas, medición y plan) a partir de una plantilla sin llaves de f-string.
     ej = cam.loc["ACT01"]
     p0, p1 = BASE["ACT01"][0], BASE["ACT01"][0] * 1.25
     vistas_activacion = (VISTAS_ACTIVACION
-        .replace("{ITEMS}", "".join(items)).replace("{DETS}", "".join(dets))
+        .replace("{ITEMS}", "".join(items)).replace("{DETS}", "".join(dets)).replace("{PRIO}", prio_html)
         .replace("{HIST}", n(h.atrasado + h.enfriando + h.inactivo)).replace("{SMS}", n(total_envios))
         .replace("{EJ_ENV}", n(ej.envio)).replace("{EJ_CTL}", n(ej.control))
         .replace("{EJ_ENV_C}", n(ej.envio * p1)).replace("{EJ_ENV_P}", f"{n(100 * p1, 1)} %")
@@ -2387,8 +2415,8 @@ def construir_html(D):
     </div></div></section>
     <section class="panel"><div class="ph"><h2>Decisiones tomadas</h2></div><div class="pb flush"><div class="list">
       <div class="li"><span class="ic ok">✓</span><div><b>Sin bonos ni promociones</b><span>Si se agregan, se acuerdan con YAjuego y se miden como una variante.</span></div><span></span></div>
-      <div class="li"><span class="ic ok">✓</span><div><b>Un SMS por jugador por semana</b><span>Cada jugador entra a una sola campaña por ola, la de mayor prioridad.</span></div><span></span></div>
-      <div class="li"><span class="ic ok">✓</span><div><b>20 % de cada audiencia como control</b><span>Cada jugador queda siempre en el mismo grupo, para medir el efecto del SMS.</span></div><span></span></div>
+      <div class="li"><span class="ic ok">✓</span><div><b>Un contacto cada 2 días, un SMS cada 7</b><span>Cada jugador está en una sola campaña a la vez, la de mayor prioridad, y sale apenas cumple el objetivo.</span></div><span></span></div>
+      <div class="li"><span class="ic ok">✓</span><div><b>20 % de los jugadores como control</b><span>Cada jugador queda en el mismo grupo durante todo el piloto y el control no recibe SMS ni correos, para medir el efecto de ambos canales.</span></div><span></span></div>
       <div class="li"><span class="ic ok">✓</span><div><b>Señales de juego responsable fuera</b><span>Quien tiene señales de riesgo no recibe mensajes promocionales.</span></div><span></span></div>
     </div></div></section>
   </div>

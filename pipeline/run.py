@@ -24,14 +24,36 @@ from sms_check import main as verificar_sms  # noqa: E402
 PASOS_SQL = ["10_core.sql", "20_mart.sql", "30_segmentos.sql", "40_audiencias.sql"]
 
 
+def plan_contactos(con):
+    """Plan diario de SMS y correos con historial persistente (sql/45_contactos.sql)."""
+    sql = (config.SQL_DIR / "45_contactos.sql").read_text(encoding="utf-8")
+    fecha_plan = con.execute("""SELECT min(d)::DATE FROM range(getvariable('corte')::DATE + 1, getvariable('corte')::DATE + 10,
+        INTERVAL 1 DAY) t(d) WHERE dayofweek(d) <> 0 AND NOT list_contains(getvariable('festivos'), d::DATE)""").fetchone()[0]
+    real = config.INICIO_PILOTO is not None and str(fecha_plan) >= config.INICIO_PILOTO
+    ops = "ops" if real else "ops_simulacion"
+    if not real:
+        con.execute("DROP SCHEMA IF EXISTS ops_simulacion CASCADE")
+    con.execute(sql.replace("{ops}", ops))
+    con.execute(f"CREATE OR REPLACE TABLE mart.plan_contacto_modo AS SELECT '{'real' if real else 'simulacion'}' AS modo, DATE '{fecha_plan}' AS fecha_plan")
+    print(f"[ok] 45_contactos.sql ({'real' if real else 'simulación'}, plan del {fecha_plan})")
+
+
 def construir(con, corte, inicio):
     con.execute(f"SET VARIABLE corte = TIMESTAMP '{corte}'")
     con.execute(f"SET VARIABLE inicio = TIMESTAMP '{inicio}'")
     con.execute(f"SET VARIABLE version = '{config.VERSION_REGLAS}'")
     con.execute(f"SET VARIABLE semilla = '{config.SEMILLA_CONTROL}'")
+    con.execute(f"SET VARIABLE semilla_holdout = '{config.SEMILLA_HOLDOUT}'")
+    con.execute(f"SET VARIABLE pct_holdout = {config.PCT_HOLDOUT}")
+    for k, v in config.CONTACTO.items():
+        con.execute(f"SET VARIABLE {k} = {int(v)}")
+    con.execute("SET VARIABLE festivos = " + "[" + ", ".join(f"DATE '{d}'" for d in config.FESTIVOS) + "]")
+    secuencias = config.ROOT / "campanas" / "secuencias.csv"
+    con.execute(f"CREATE OR REPLACE TABLE main.secuencia_csv AS SELECT * FROM read_csv('{secuencias}', header=true, all_varchar=true)")
     for archivo in PASOS_SQL:
         con.execute((config.SQL_DIR / archivo).read_text(encoding="utf-8"))
         print(f"[ok] {archivo}")
+    plan_contactos(con)
     # Todo el análisis usa la base completa hasta el corte; ya no hay una foto separada.
     con.execute("DROP SCHEMA IF EXISTS base CASCADE")
     cobertura.construir(con, inicio, corte)

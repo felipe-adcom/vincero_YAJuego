@@ -1,12 +1,13 @@
 -- =====================================================================
 -- Audiencias SMS v1. Requiere variables `corte`, `version` y `semilla`.
 -- 1) Cada campaña define candidatos con una regla exacta.
--- 2) Filtros comunes: contactable con los datos disponibles y sin señal de
---    revisión de juego responsable.
--- 3) Un jugador recibe como máximo UNA campaña por ola: gana la de mayor
+-- 2) Filtros comunes: contactable por SMS o por correo con los datos disponibles
+--    y sin señal de revisión de juego responsable.
+-- 3) Un jugador entra como máximo a UNA campaña a la vez: gana la de mayor
 --    prioridad; las demás quedan registradas como suprimidas (trazabilidad).
--- 4) Grupo de control determinístico por hash(player_id, semilla, campaña):
---    la misma corrida siempre produce la misma asignación.
+-- 4) Grupo de control global y fijo por jugador durante el piloto
+--    (hash(player_id, semilla_holdout)): no recibe SMS ni correos de ninguna campaña.
+--    El plan diario de contactos se arma en 45_contactos.sql.
 -- Todas las audiencias quedan `pendiente_validacion` hasta cruzar consentimiento
 -- de contacto, autoexclusión y bloqueos (no vienen en los archivos recibidos).
 -- =====================================================================
@@ -30,8 +31,12 @@ SELECT * FROM (VALUES
 CREATE OR REPLACE TABLE mart.audiencia_sms_detalle AS
 WITH b AS (
     SELECT s.*, j.historia_completa, j.dias_desde_ultima_actividad, j.rec_dias_desde_ultima,
-           j.rec_n, j.apu_n, j.antiguedad_dias, j.telefono_10
+           j.rec_n, j.apu_n, j.antiguedad_dias, j.telefono_10,
+           s.estado_contacto = 'contactable_pendiente_consentimiento' AS tiene_sms,
+           (j.en_registros AND coalesce(j.estado_cuenta_cod, 0) = 1 AND j.edad_al_corte >= 18
+            AND r.email LIKE '%_@_%._%' AND r.jugadores_mismo_email = 1) AS tiene_correo
     FROM mart.segmento_jugador s JOIN mart.jugador_resumen j USING (player_id)
+    LEFT JOIN core.registro r USING (player_id)
 ),
 candidatos AS (
     SELECT 'ACT01' AS campana, player_id, 'Registrado hace ' || antiguedad_dias || ' días, sin recarga ni apuesta' AS motivo FROM b WHERE h_sin_recarga_0_7d
@@ -49,14 +54,15 @@ SELECT
     c.campana, k.prioridad, c.player_id, c.motivo AS motivo_inclusion,
     b.ciclo_vida, b.pref_modalidad, b.franja_habitual, b.estado_contacto,
     b.senal_revision_juego_responsable,
+    b.tiene_sms, b.tiene_correo,
     CASE
-        WHEN b.estado_contacto <> 'contactable_pendiente_consentimiento' THEN 'excluido_' || b.estado_contacto
+        WHEN NOT (b.tiene_sms OR b.tiene_correo) THEN 'excluido_' || b.estado_contacto
         WHEN b.senal_revision_juego_responsable THEN 'excluido_revision_juego_responsable'
-        WHEN row_number() OVER (PARTITION BY c.player_id, (b.estado_contacto = 'contactable_pendiente_consentimiento'
+        WHEN row_number() OVER (PARTITION BY c.player_id, ((b.tiene_sms OR b.tiene_correo)
                                     AND NOT b.senal_revision_juego_responsable) ORDER BY k.prioridad) > 1
              THEN 'suprimido_por_prioridad'
         ELSE 'seleccionado' END AS resultado,
-    CASE WHEN (hash(c.player_id || getvariable('semilla') || c.campana) % 100) < k.pct_control
+    CASE WHEN (hash(c.player_id || getvariable('semilla_holdout')) % 100) < getvariable('pct_holdout')
          THEN 'control' ELSE 'envio' END AS grupo,
     CASE WHEN c.campana IN ('RET04', 'REC06') AND b.pref_modalidad IN ('en_vivo', 'prepartido')
          THEN b.pref_modalidad ELSE 'general' END AS variante_copy,
@@ -79,4 +85,4 @@ SELECT d.campana, d.player_id, j.telefono_10 AS telefono, d.grupo, d.variante_co
        d.motivo_inclusion, d.fecha_corte, d.version_reglas,
        'pendiente_validacion_consentimiento_autoexclusion' AS estado_activacion
 FROM mart.audiencia_sms_detalle d JOIN mart.jugador_resumen j USING (player_id)
-WHERE d.resultado = 'seleccionado';
+WHERE d.resultado = 'seleccionado' AND d.tiene_sms;

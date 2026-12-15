@@ -3,9 +3,11 @@
 data/exports/ (contiene datos personales: no se versiona)
   - jugador_ficha_<corte>.csv      una fila por jugador: ficha analítica + segmentos (sin teléfono)
   - audiencias/<campaña>_<corte>.csv  audiencia operativa mínima (incluye teléfono)
+  - plan/<fecha>_sms.csv, plan/<fecha>_correo.csv  envíos del día (solo en modo real; en simulación, plan/simulacion_*)
   - yajuego_crm_<corte>.xlsx       los mismos datos en un libro de Excel
 reports/ (agregados, sin datos personales)
-  - segmentos_tamano.csv, hipersegmentos_tamano.csv, campanas_tamano.csv, embudo_audiencias.csv
+  - segmentos_tamano.csv, hipersegmentos_tamano.csv, campanas_tamano.csv, embudo_audiencias.csv,
+    plan_contacto_resumen.csv
 """
 import pandas as pd
 
@@ -31,6 +33,16 @@ def exportar(con):
     aud = con.execute("SELECT * FROM mart.audiencia_sms ORDER BY campana, grupo, player_id").df()
     for campana, df in aud.groupby("campana"):
         df.to_csv(EXPORT_DIR / "audiencias" / f"{campana}_{corte}.csv", index=False, encoding="utf-8-sig")
+
+    # Plan diario de contactos: un archivo por canal, con lo mínimo para enviar.
+    (EXPORT_DIR / "plan").mkdir(parents=True, exist_ok=True)
+    modo, fecha_plan = con.execute("SELECT modo, strftime(fecha_plan, '%Y%m%d') FROM mart.plan_contacto_modo").fetchone()
+    plan = con.execute("SELECT * FROM mart.plan_contacto ORDER BY canal, campana, player_id").df()
+    pref = fecha_plan if modo == "real" else f"simulacion_{fecha_plan}"
+    plan[plan.canal == "sms"].drop(columns=["correo"]).to_csv(EXPORT_DIR / "plan" / f"{pref}_sms.csv", index=False, encoding="utf-8-sig")
+    plan[plan.canal == "correo"].drop(columns=["telefono"]).to_csv(EXPORT_DIR / "plan" / f"{pref}_correo.csv", index=False, encoding="utf-8-sig")
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    con.execute("SELECT * FROM mart.plan_contacto_resumen").df().assign(modo=modo).to_csv(REPORT_DIR / "plan_contacto_resumen.csv", index=False)
 
     # Agregados sin datos personales
     seg = con.execute("""
